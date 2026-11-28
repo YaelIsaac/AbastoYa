@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../theme.dart';
+import '../widgets/escucha_datos.dart';
 
 // Reportes del negocio: movimientos de inventario y compras
 class ReportsScreen extends StatefulWidget {
@@ -11,7 +12,7 @@ class ReportsScreen extends StatefulWidget {
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends State<ReportsScreen> {
+class _ReportsScreenState extends State<ReportsScreen> with EscuchaDatos<ReportsScreen> {
   int dias = 30; // 0 = todo el tiempo
 
   @override

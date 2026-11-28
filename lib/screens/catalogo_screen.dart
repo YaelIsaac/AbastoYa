@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../theme.dart';
+import '../widgets/categoria_dialog.dart';
+import '../widgets/escucha_datos.dart';
 
 // Catálogo del proveedor: todos los productos que puede surtir
 class CatalogoScreen extends StatefulWidget {
@@ -11,11 +13,23 @@ class CatalogoScreen extends StatefulWidget {
   State<CatalogoScreen> createState() => _CatalogoScreenState();
 }
 
-class _CatalogoScreenState extends State<CatalogoScreen> {
+class _CatalogoScreenState extends State<CatalogoScreen> with EscuchaDatos<CatalogoScreen> {
   Future<void> _abrirFormulario([ItemCatalogo? item]) async {
     await Navigator.push(context,
         MaterialPageRoute(builder: (_) => CatalogoFormScreen(item: item)));
     setState(() {});
+  }
+
+  // Mantener pulsado el título de una categoría: corregir su nombre en todo el catálogo
+  Future<void> _renombrar(String cat) async {
+    String? nombreFinal = await renombrarCategoriaDialog(
+      context,
+      actual: cat,
+      cuantos: cuantosEnCategoriaCatalogo(cat),
+      existente: (nuevo) => categoriaCatalogoExistente(nuevo, cat),
+      guardar: (nuevo) => renombrarCategoriaCatalogo(cat, nuevo),
+    );
+    if (nombreFinal != null) setState(() {});
   }
 
   @override
@@ -28,11 +42,16 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     for (var it in lista) {
       if (it.categoria != ultimaCategoria) {
         ultimaCategoria = it.categoria;
-        filas.add(Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-          child: Text(it.categoria,
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold, color: Colors.grey)),
+        String cat = it.categoria;
+        filas.add(GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => _renombrar(cat),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Text(cat,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.grey)),
+          ),
         ));
       }
       filas.add(Card(
@@ -45,7 +64,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           trailing: Switch(
             value: it.disponible,
             activeThumbColor: Colors.green,
-            onChanged: (valor) => setState(() => it.disponible = valor),
+            onChanged: (valor) => setState(() => cambiarDisponible(it, valor)),
           ),
           onTap: () => _abrirFormulario(it),
         ),
@@ -89,7 +108,7 @@ class CatalogoFormScreen extends StatefulWidget {
   State<CatalogoFormScreen> createState() => _CatalogoFormScreenState();
 }
 
-class _CatalogoFormScreenState extends State<CatalogoFormScreen> {
+class _CatalogoFormScreenState extends State<CatalogoFormScreen> with EscuchaDatos<CatalogoFormScreen> {
   final _form = GlobalKey<FormState>();
   final _nombre = TextEditingController();
   final _descripcion = TextEditingController();
@@ -169,7 +188,7 @@ class _CatalogoFormScreenState extends State<CatalogoFormScreen> {
       ),
     );
     if (ok == true && mounted) {
-      catalogo.remove(widget.item);
+      eliminarItemCatalogo(widget.item!);
       Navigator.pop(context);
     }
   }

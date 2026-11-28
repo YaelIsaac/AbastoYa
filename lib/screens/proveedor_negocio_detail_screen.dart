@@ -4,6 +4,7 @@ import '../datos.dart';
 import '../theme.dart';
 import '../widgets/pedido_widgets.dart';
 import 'nuevo_pedido_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Un proveedor visto por el negocio: pedir, saldo, pagos y pedidos
 class ProveedorNegocioDetailScreen extends StatefulWidget {
@@ -16,7 +17,8 @@ class ProveedorNegocioDetailScreen extends StatefulWidget {
 }
 
 class _ProveedorNegocioDetailScreenState
-    extends State<ProveedorNegocioDetailScreen> {
+    extends State<ProveedorNegocioDetailScreen>
+    with EscuchaDatos<ProveedorNegocioDetailScreen> {
   Future<void> _hacerPedido() async {
     await Navigator.push(
         context,

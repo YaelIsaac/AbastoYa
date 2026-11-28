@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../datos.dart';
 import '../theme.dart';
 import 'login_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Mi cuenta (la usan negocio y proveedor)
 class CuentaScreen extends StatefulWidget {
@@ -13,7 +14,7 @@ class CuentaScreen extends StatefulWidget {
   State<CuentaScreen> createState() => _CuentaScreenState();
 }
 
-class _CuentaScreenState extends State<CuentaScreen> {
+class _CuentaScreenState extends State<CuentaScreen> with EscuchaDatos<CuentaScreen> {
   final _form = GlobalKey<FormState>();
   final _empresa = TextEditingController();
   final _nombre = TextEditingController();
@@ -50,6 +51,7 @@ class _CuentaScreenState extends State<CuentaScreen> {
     u.telefono = _telefono.text.trim();
     u.direccion = _direccion.text.trim();
     u.giro = _giro.text.trim();
+    guardarUsuario(u);
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Perfil actualizado')));
   }

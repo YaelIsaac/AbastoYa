@@ -8,6 +8,7 @@ import 'inventory_screen.dart';
 import 'negocio_mas_screen.dart';
 import 'negocio_proveedores_screen.dart';
 import 'register_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Navegación (barra de abajo) del NEGOCIO
 class NegocioNavigation extends StatefulWidget {
@@ -17,7 +18,7 @@ class NegocioNavigation extends StatefulWidget {
   State<NegocioNavigation> createState() => _NegocioNavigationState();
 }
 
-class _NegocioNavigationState extends State<NegocioNavigation> {
+class _NegocioNavigationState extends State<NegocioNavigation> with EscuchaDatos<NegocioNavigation> {
   @override
   void initState() {
     super.initState();

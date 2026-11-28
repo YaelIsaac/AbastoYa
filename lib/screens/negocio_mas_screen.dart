@@ -15,8 +15,16 @@ class NegocioMasScreen extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla));
   }
 
+  // Se redibuja sola cuando llegan datos nuevos de la nube
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: datosCambiaron,
+      builder: (context, _, _) => _contenido(context),
+    );
+  }
+
+  Widget _contenido(BuildContext context) {
     Usuario yo = usuarioActual!;
     int bajos = productosBajos().length;
     return Scaffold(

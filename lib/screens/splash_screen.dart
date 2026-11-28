@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../datos.dart';
 import '../theme.dart';
 import 'login_screen.dart';
 
@@ -14,14 +15,31 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // Después de 2 segundos pasa a la pantalla de inicio de sesión
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
+    _arrancar();
+  }
+
+  // Espera 2 segundos (para que se vea el logo) y mientras revisa si ya había
+  // una sesión iniciada. Si la había, entra directo; si no, va al login.
+  Future<void> _arrancar() async {
+    bool haySesion = false;
+    try {
+      var resultados = await Future.wait([
+        restaurarSesion(),
+        Future.delayed(const Duration(seconds: 2)),
+      ]);
+      haySesion = resultados[0] == true;
+    } catch (e) {
+      haySesion = false;
+    }
+    if (!mounted) return;
+    if (haySesion) {
+      irAlInicio(context);
+    } else {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
-    });
+    }
   }
 
   @override

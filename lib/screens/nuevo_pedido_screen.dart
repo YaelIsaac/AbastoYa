@@ -161,10 +161,16 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 14)),
                   icon: const Icon(Icons.send),
                   label: Text('Enviar pedido • ${fmtPrecio(totalPedido)}'),
-                  onPressed: () {
+                  onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
-                    crearPedido(widget.vinculo, items, direccion.text,
-                        fecha.text, notas.text);
+                    String? error = await crearPedido(widget.vinculo, items,
+                        direccion.text, fecha.text, notas.text);
+                    if (error != null) {
+                      // sin internet: la ventana se queda abierta para reintentar
+                      messenger.showSnackBar(SnackBar(content: Text(error)));
+                      return;
+                    }
+                    if (!ctx.mounted || !mounted) return;
                     Navigator.pop(ctx); // cierra la ventana
                     Navigator.pop(context); // regresa a la pantalla anterior
                     messenger.showSnackBar(const SnackBar(

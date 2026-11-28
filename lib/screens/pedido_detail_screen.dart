@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../theme.dart';
 import '../widgets/pedido_widgets.dart';
+import '../widgets/escucha_datos.dart';
 
 // Detalle de un pedido. Lo ven el proveedor y el negocio.
 class PedidoDetailScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class PedidoDetailScreen extends StatefulWidget {
   State<PedidoDetailScreen> createState() => _PedidoDetailScreenState();
 }
 
-class _PedidoDetailScreenState extends State<PedidoDetailScreen> {
+class _PedidoDetailScreenState extends State<PedidoDetailScreen> with EscuchaDatos<PedidoDetailScreen> {
   // Ventana de confirmación; devuelve true si el usuario acepta
   Future<bool> _confirmar(String titulo, String texto, String si) async {
     bool? ok = await showDialog<bool>(
@@ -155,7 +156,7 @@ class _PedidoDetailScreenState extends State<PedidoDetailScreen> {
                   label: Text(siguiente == 'aceptado'
                       ? 'Aceptar pedido'
                       : 'Marcar como: ${etiquetaEstado(siguiente)}'),
-                  onPressed: () => setState(() => p.estado = siguiente),
+                  onPressed: () => setState(() => cambiarEstadoPedido(p, siguiente)),
                 ),
               ),
             if (puedeRecibir)
@@ -200,7 +201,7 @@ class _PedidoDetailScreenState extends State<PedidoDetailScreen> {
                   onPressed: () async {
                     if (await _confirmar('Rechazar pedido',
                         '¿Rechazar el pedido #${p.numero}?', 'Sí, rechazar')) {
-                      setState(() => p.estado = 'rechazado');
+                      setState(() => cambiarEstadoPedido(p, 'rechazado'));
                     }
                   },
                 ),
@@ -215,7 +216,7 @@ class _PedidoDetailScreenState extends State<PedidoDetailScreen> {
                   onPressed: () async {
                     if (await _confirmar('Cancelar pedido',
                         '¿Cancelar el pedido #${p.numero}?', 'Sí, cancelar')) {
-                      setState(() => p.estado = 'cancelado');
+                      setState(() => cambiarEstadoPedido(p, 'cancelado'));
                     }
                   },
                 ),

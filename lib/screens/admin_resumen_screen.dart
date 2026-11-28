@@ -8,8 +8,16 @@ import 'login_screen.dart';
 class AdminResumenScreen extends StatelessWidget {
   const AdminResumenScreen({super.key});
 
+  // Se redibuja sola cuando llegan datos nuevos de la nube
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: datosCambiaron,
+      builder: (context, _, _) => _contenido(context),
+    );
+  }
+
+  Widget _contenido(BuildContext context) {
     // Cada dato es: texto, cantidad
     Map<String, int> datos = {
       'Proveedores': usuarios.where((u) => u.rol == 'proveedor').length,

@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets/pedido_widgets.dart';
 import 'agregar_proveedor_screen.dart';
 import 'proveedor_negocio_detail_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Pestaña "Proveedores" del negocio: mis proveedores y mis pedidos
 class NegocioProveedoresScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class NegocioProveedoresScreen extends StatefulWidget {
       _NegocioProveedoresScreenState();
 }
 
-class _NegocioProveedoresScreenState extends State<NegocioProveedoresScreen> {
+class _NegocioProveedoresScreenState extends State<NegocioProveedoresScreen> with EscuchaDatos<NegocioProveedoresScreen> {
   bool enCurso = true; // filtro de pedidos
 
   Future<void> _agregar() async {
@@ -96,7 +97,7 @@ class _NegocioProveedoresScreenState extends State<NegocioProveedoresScreen> {
             trailing: v.estado == 'pendiente'
                 ? TextButton(
                     onPressed: () {
-                      vinculos.remove(v); // cancela la solicitud
+                      cancelarSolicitud(v); // cancela la solicitud
                       setState(() {});
                     },
                     child: const Text('Cancelar'))

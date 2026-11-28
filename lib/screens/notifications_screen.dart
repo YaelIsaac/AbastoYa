@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../theme.dart';
 import 'detail_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Alertas de stock bajo y actividad reciente del negocio
 class NotificationsScreen extends StatefulWidget {
@@ -12,7 +13,7 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen> with EscuchaDatos<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     List<Producto> bajos = productosBajos();

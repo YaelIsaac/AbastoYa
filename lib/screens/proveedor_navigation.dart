@@ -8,6 +8,7 @@ import 'clientes_screen.dart';
 import 'proveedor_home_screen.dart';
 import 'proveedor_mas_screen.dart';
 import 'proveedor_pedidos_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Navegación (barra de abajo) del PROVEEDOR
 class ProveedorNavigation extends StatefulWidget {
@@ -17,7 +18,7 @@ class ProveedorNavigation extends StatefulWidget {
   State<ProveedorNavigation> createState() => _ProveedorNavigationState();
 }
 
-class _ProveedorNavigationState extends State<ProveedorNavigation> {
+class _ProveedorNavigationState extends State<ProveedorNavigation> with EscuchaDatos<ProveedorNavigation> {
   @override
   void initState() {
     super.initState();

@@ -21,8 +21,9 @@ void irAlInicio(BuildContext context) {
 }
 
 // Cierra la sesión y regresa al login
-void cerrarSesion(BuildContext context) {
-  usuarioActual = null;
+Future<void> cerrarSesion(BuildContext context) async {
+  await cerrarSesionActual();
+  if (!context.mounted) return;
   Navigator.pushAndRemoveUntil(
     context,
     MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -46,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
 
   bool _crearCuenta = false;
+  bool _cargando = false; // true mientras se espera la respuesta de la nube
   String _rol = 'negocio';
   String? _error;
 
@@ -59,11 +61,15 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _enviar() {
+  Future<void> _enviar() async {
     if (!_form.currentState!.validate()) return;
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
     String? error;
     if (_crearCuenta) {
-      error = registrarUsuario(
+      error = await registrarUsuario(
         rol: _rol,
         nombre: _nombre.text,
         empresa: _empresa.text,
@@ -72,11 +78,20 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _password.text,
       );
     } else {
-      error = iniciarSesion(_correo.text, _password.text);
+      error = await iniciarSesion(_correo.text, _password.text);
     }
+    if (!mounted) return;
     if (error != null) {
-      setState(() => _error = error);
+      setState(() {
+        _error = error;
+        _cargando = false;
+      });
       return;
+    }
+    if (_crearCuenta) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Cuenta creada. Te enviamos un correo para verificar tu dirección.')));
     }
     irAlInicio(context);
   }
@@ -250,8 +265,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        onPressed: _enviar,
-                        child: Text(_crearCuenta ? 'Crear cuenta' : 'Entrar',
+                        onPressed: _cargando ? null : _enviar,
+                        child: Text(
+                            _cargando
+                                ? 'Un momento...'
+                                : (_crearCuenta ? 'Crear cuenta' : 'Entrar'),
                             style: const TextStyle(fontSize: 16)),
                       ),
                     ),

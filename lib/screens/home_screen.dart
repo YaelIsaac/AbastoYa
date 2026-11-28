@@ -5,6 +5,7 @@ import '../theme.dart';
 import 'detail_screen.dart';
 import 'notifications_screen.dart';
 import '../navegacion.dart';
+import '../widgets/escucha_datos.dart';
 
 // Pantalla de inicio del NEGOCIO: resumen y alertas
 class HomeScreen extends StatefulWidget {
@@ -14,7 +15,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with EscuchaDatos<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     Usuario yo = usuarioActual!;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../theme.dart';
 import '../widgets/pedido_widgets.dart';
+import '../widgets/escucha_datos.dart';
 
 // Un cliente visto por el proveedor: datos, estado de cuenta y pedidos
 class ClienteDetailScreen extends StatefulWidget {
@@ -13,7 +14,7 @@ class ClienteDetailScreen extends StatefulWidget {
   State<ClienteDetailScreen> createState() => _ClienteDetailScreenState();
 }
 
-class _ClienteDetailScreenState extends State<ClienteDetailScreen> {
+class _ClienteDetailScreenState extends State<ClienteDetailScreen> with EscuchaDatos<ClienteDetailScreen> {
   final _notas = TextEditingController();
 
   @override
@@ -121,13 +122,15 @@ class _ClienteDetailScreenState extends State<ClienteDetailScreen> {
                       OutlinedButton.icon(
                         icon: const Icon(Icons.block, color: Colors.red),
                         label: const Text('Desactivar cliente'),
-                        onPressed: () => setState(() => v.estado = 'inactivo'),
+                        onPressed: () =>
+                            setState(() => cambiarEstadoVinculo(v, 'inactivo')),
                       ),
                     if (v.estado == 'inactivo')
                       OutlinedButton.icon(
                         icon: const Icon(Icons.check_circle, color: Colors.green),
                         label: const Text('Reactivar cliente'),
-                        onPressed: () => setState(() => v.estado = 'activo'),
+                        onPressed: () =>
+                            setState(() => cambiarEstadoVinculo(v, 'activo')),
                       ),
                   ],
                 ),
@@ -143,7 +146,7 @@ class _ClienteDetailScreenState extends State<ClienteDetailScreen> {
                   tooltip: 'Guardar notas',
                   icon: const Icon(Icons.save),
                   onPressed: () {
-                    v.notas = _notas.text.trim();
+                    guardarNotasVinculo(v, _notas.text);
                     ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Notas guardadas')));
                   },
@@ -185,7 +188,7 @@ class _ClienteDetailScreenState extends State<ClienteDetailScreen> {
                       tooltip: 'Eliminar',
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () {
-                        abonos.remove(a);
+                        eliminarAbono(a);
                         setState(() {});
                       },
                     ),

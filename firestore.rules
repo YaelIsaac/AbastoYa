@@ -1,0 +1,257 @@
+rules_version = '2';
+
+// ============================================================
+//  REGLAS DE SEGURIDAD DE ABASTOYA
+//  Firestore pregunta a estas reglas ANTES de dejar leer o escribir algo.
+//  Sin ellas cualquiera con el ID del proyecto podría leer todo.
+//  La idea: cada quien solo toca lo suyo.
+//    - negocio: sus productos, sus movimientos, sus pedidos
+//    - proveedor: su catálogo, sus clientes, sus pedidos y abonos
+//    - admin: puede ver todo y suspender / verificar cuentas
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones de ayuda ----------
+
+    function firmado() {
+      return request.auth != null;
+    }
+
+    // Correo de quien hace la petición (siempre en minúsculas)
+    function yo() {
+      return request.auth.token.email;
+    }
+
+    function correoVerificado() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function miPerfil() {
+      return get(/databases/$(database)/documents/usuarios/$(yo())).data;
+    }
+
+    // Hay sesión, el perfil existe y la cuenta no está suspendida
+    function activo() {
+      return firmado() && miPerfil().activo == true;
+    }
+
+    function miRol() {
+      return miPerfil().rol;
+    }
+
+    function esAdmin() {
+      return activo() && miRol() == 'admin';
+    }
+
+    // El id de un vínculo siempre es "proveedor__negocio"
+    function idVinculo(proveedor, negocio) {
+      return proveedor + '__' + negocio;
+    }
+
+    function vinculoActivo(proveedor, negocio) {
+      return exists(/databases/$(database)/documents/vinculos/$(idVinculo(proveedor, negocio)))
+        && get(/databases/$(database)/documents/vinculos/$(idVinculo(proveedor, negocio))).data.estado == 'activo';
+    }
+
+    // true si en la escritura SOLO cambian esos campos
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // Los contadores solo pueden subir de uno en uno
+    function sube1() {
+      return request.resource.data.valor == (resource == null ? 1 : resource.data.valor + 1)
+        && request.resource.data.keys().hasOnly(['valor']);
+    }
+
+    // Camino permitido de un pedido (lo avanza el proveedor)
+    function transicionProveedor(antes, despues) {
+      return (antes == 'nuevo' && (despues == 'aceptado' || despues == 'rechazado'))
+        || (antes == 'aceptado' && despues == 'enviado')
+        || (antes == 'enviado' && despues == 'entregado');
+    }
+
+    // ---------- Perfiles (sin contraseñas: de eso se encarga Firebase Auth) ----------
+    match /usuarios/{correo} {
+      allow read: if firmado() && (
+        correo == yo()
+        || resource.data.rol == 'proveedor'
+        || esAdmin()
+        || (resource.data.rol == 'negocio' && activo() && miRol() == 'proveedor')
+      );
+
+      // Cualquiera puede crear SU perfil, pero solo como negocio o proveedor
+      // (nadie se hace administrador solo) y sin saltarse la verificación.
+      allow create: if firmado()
+        && correo == yo()
+        && request.resource.data.correo == yo()
+        && request.resource.data.rol in ['negocio', 'proveedor']
+        && request.resource.data.activo == true
+        && request.resource.data.verificado == false;
+
+      // Yo puedo cambiar mis datos de contacto; el admin puede cambiar todo
+      allow update: if firmado() && (
+        (correo == yo()
+          && soloCambia(['nombre', 'empresa', 'telefono', 'direccion', 'giro']))
+        || esAdmin()
+      );
+    }
+
+    // ---------- Datos para transferencias ----------
+    // Solo el proveedor, el admin y los negocios con relación activa.
+    match /cobros/{correo} {
+      allow read: if firmado() && (
+        correo == yo()
+        || vinculoActivo(correo, yo())
+        || esAdmin()
+      );
+      allow write: if activo() && correo == yo() && miRol() == 'proveedor';
+    }
+
+    // ---------- Inventario del negocio ----------
+    match /productos/{id} {
+      allow read: if activo() && (resource.data.dueno == yo() || esAdmin());
+      allow create: if activo() && request.resource.data.dueno == yo();
+      allow update: if activo() && resource.data.dueno == yo()
+        && request.resource.data.dueno == yo();
+      allow delete: if activo() && resource.data.dueno == yo();
+    }
+
+    match /movimientos/{id} {
+      allow read: if activo() && resource.data.dueno == yo();
+      allow create: if activo() && request.resource.data.dueno == yo();
+    }
+
+    // ---------- Catálogo del proveedor ----------
+    match /catalogo/{id} {
+      allow read: if activo() && (
+        resource.data.proveedor == yo()
+        || vinculoActivo(resource.data.proveedor, yo())
+        || esAdmin()
+      );
+      allow create: if activo() && miRol() == 'proveedor'
+        && request.resource.data.proveedor == yo();
+      allow update: if activo() && resource.data.proveedor == yo()
+        && request.resource.data.proveedor == yo();
+      allow delete: if activo() && resource.data.proveedor == yo();
+    }
+
+    // ---------- Relación proveedor - negocio ----------
+    match /vinculos/{id} {
+      allow read: if activo() && (
+        resource.data.proveedor == yo()
+        || resource.data.negocio == yo()
+        || esAdmin()
+      );
+
+      allow create: if activo()
+        && id == idVinculo(request.resource.data.proveedor, request.resource.data.negocio)
+        && (
+          // un negocio manda solicitud (queda pendiente)...
+          (request.resource.data.negocio == yo() && miRol() == 'negocio'
+            && request.resource.data.estado == 'pendiente')
+          // ...o acepta una invitación que le hizo un proveedor (necesita
+          // correo verificado para que nadie use un correo ajeno)
+          || (request.resource.data.negocio == yo() && correoVerificado()
+            && request.resource.data.estado == 'activo'
+            && exists(/databases/$(database)/documents/invitaciones/$(id)))
+          // ...o un proveedor vincula a un negocio que ya tiene cuenta
+          || (request.resource.data.proveedor == yo() && miRol() == 'proveedor')
+        );
+
+      // El proveedor decide el estado y escribe sus notas
+      allow update: if activo() && resource.data.proveedor == yo()
+        && soloCambia(['estado', 'notas', 'actualizado']);
+
+      // El negocio puede cancelar su solicitud mientras siga pendiente
+      allow delete: if activo() && (
+        (resource.data.negocio == yo() && resource.data.estado == 'pendiente')
+        || esAdmin()
+      );
+    }
+
+    match /invitaciones/{id} {
+      allow read: if activo() && (
+        resource.data.proveedor == yo() || resource.data.correo == yo()
+      );
+      allow create: if activo() && miRol() == 'proveedor'
+        && request.resource.data.proveedor == yo()
+        && id == idVinculo(request.resource.data.proveedor, request.resource.data.correo);
+      allow update: if activo() && resource.data.proveedor == yo()
+        && request.resource.data.proveedor == yo();
+      allow delete: if activo() && (
+        resource.data.proveedor == yo()
+        || (resource.data.correo == yo() && correoVerificado())
+      );
+    }
+
+    // ---------- Pedidos ----------
+    match /pedidos/{id} {
+      allow read: if activo() && (
+        resource.data.proveedor == yo()
+        || resource.data.negocio == yo()
+        || esAdmin()
+      );
+
+      // Solo un negocio, con relación activa, y el pedido empieza como "nuevo"
+      allow create: if activo() && miRol() == 'negocio'
+        && request.resource.data.negocio == yo()
+        && request.resource.data.estado == 'nuevo'
+        && request.resource.data.inventarioActualizado == false
+        && vinculoActivo(request.resource.data.proveedor, yo());
+
+      allow update: if activo() && (
+        // el proveedor solo avanza el estado
+        (resource.data.proveedor == yo()
+          && soloCambia(['estado', 'actualizado'])
+          && transicionProveedor(resource.data.estado, request.resource.data.estado))
+        // el negocio solo puede cancelar un pedido nuevo...
+        || (resource.data.negocio == yo()
+          && soloCambia(['estado', 'actualizado'])
+          && resource.data.estado == 'nuevo'
+          && request.resource.data.estado == 'cancelado')
+        // ...o marcar que ya pasó el pedido recibido al inventario
+        || (resource.data.negocio == yo()
+          && soloCambia(['inventarioActualizado', 'actualizado'])
+          && resource.data.estado == 'entregado')
+      );
+    }
+
+    // ---------- Abonos (pagos del negocio al proveedor) ----------
+    match /abonos/{id} {
+      allow read: if activo() && (
+        resource.data.proveedor == yo()
+        || resource.data.negocio == yo()
+        || esAdmin()
+      );
+      allow create: if activo() && miRol() == 'proveedor'
+        && request.resource.data.proveedor == yo();
+      allow update, delete: if activo() && resource.data.proveedor == yo();
+    }
+
+    // ---------- Contadores (número de pedido, código de proveedor) ----------
+    match /contadores/{nombre} {
+      allow read: if firmado();
+      // el código de proveedor se pide justo al crear la cuenta, antes de que
+      // exista el perfil, por eso ahí no se revisa el rol
+      allow write: if firmado() && sube1() && (
+        nombre == 'proveedores'
+        || (nombre == 'pedidos' && activo() && miRol() == 'negocio')
+      );
+    }
+
+    // ---------- Tokens de notificaciones ----------
+    // Cada celular deja aquí su token. Solo el servidor los lee (con permisos
+    // de administrador, que no pasan por estas reglas).
+    match /tokens/{token} {
+      allow create, update: if firmado() && request.resource.data.correo == yo();
+      allow delete: if firmado() && resource.data.correo == yo();
+    }
+
+    // Todo lo demás: prohibido
+    match /{otro=**} {
+      allow read, write: if false;
+    }
+  }
+}

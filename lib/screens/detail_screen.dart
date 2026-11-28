@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets/movimiento_dialog.dart';
 import '../widgets/producto_form.dart';
 import 'nuevo_pedido_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Detalle de un producto del inventario
 class DetailScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class DetailScreen extends StatefulWidget {
   State<DetailScreen> createState() => _DetailScreenState();
 }
 
-class _DetailScreenState extends State<DetailScreen> {
+class _DetailScreenState extends State<DetailScreen> with EscuchaDatos<DetailScreen> {
   Future<void> _eliminar() async {
     bool? ok = await showDialog<bool>(
       context: context,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../theme.dart';
+import '../widgets/escucha_datos.dart';
 
 // El proveedor escribe su cuenta para transferencias (solo texto)
 class CobroScreen extends StatefulWidget {
@@ -11,7 +12,7 @@ class CobroScreen extends StatefulWidget {
   State<CobroScreen> createState() => _CobroScreenState();
 }
 
-class _CobroScreenState extends State<CobroScreen> {
+class _CobroScreenState extends State<CobroScreen> with EscuchaDatos<CobroScreen> {
   final _form = GlobalKey<FormState>();
   final _titular = TextEditingController();
   final _banco = TextEditingController();
@@ -44,6 +45,7 @@ class _CobroScreenState extends State<CobroScreen> {
     u.banco = _banco.text.trim();
     u.cuenta = _cuenta.text.trim();
     u.instrucciones = _instrucciones.text.trim();
+    guardarCobro(u);
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Datos guardados')));
     Navigator.pop(context);

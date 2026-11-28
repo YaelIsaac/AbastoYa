@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../theme.dart';
 import '../widgets/pedido_widgets.dart';
+import '../widgets/escucha_datos.dart';
 
 // Pedidos que le hacen los negocios al proveedor
 class ProveedorPedidosScreen extends StatefulWidget {
@@ -12,7 +13,7 @@ class ProveedorPedidosScreen extends StatefulWidget {
   State<ProveedorPedidosScreen> createState() => _ProveedorPedidosScreenState();
 }
 
-class _ProveedorPedidosScreenState extends State<ProveedorPedidosScreen> {
+class _ProveedorPedidosScreenState extends State<ProveedorPedidosScreen> with EscuchaDatos<ProveedorPedidosScreen> {
   String filtro = 'nuevos';
 
   bool _coincide(String estado) {

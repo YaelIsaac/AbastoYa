@@ -1,12 +1,19 @@
+import 'package:flutter/foundation.dart';
+
 import 'models/modelos.dart';
+import 'servicios/puertos.dart';
 import 'theme.dart';
 
 // Con esta línea, las pantallas solo importan datos.dart y ya tienen los modelos.
 export 'models/modelos.dart';
+export 'servicios/puertos.dart';
 
 // ============================================================
 //  DATOS DE LA APP
-//  Todo se guarda en listas en memoria: al cerrar la app se pierde.
+//  Las pantallas leen estas listas (que viven en memoria) y cada cambio se
+//  guarda también en la nube con "almacen" (Firestore). Cuando llegan datos
+//  nuevos de la nube, las listas se actualizan solas y "datosCambiaron" avisa
+//  a las pantallas para que se redibujen.
 // ============================================================
 
 // Tres usuarios de ejemplo para poder probar (contraseña: 123456)
@@ -48,13 +55,33 @@ List<Abono> abonos = [];
 // Usuario que inició sesión (null si nadie)
 Usuario? usuarioActual;
 
-int _contadorId = 0;
-int _contadorPedido = 0;
+// Quién guarda y quién valida. En la app real son los de Firebase (main.dart los
+// cambia); por defecto son versiones locales sin internet, que usan las pruebas.
+Almacen almacen = AlmacenLocal();
+Autenticacion autenticacion = AutenticacionLocal(usuarios);
 
-String nuevoId() {
-  _contadorId++;
-  return 'id$_contadorId';
-}
+// Cambia cada vez que llegan datos nuevos de la nube. Las pantallas lo escuchan
+// (ver EscuchaDatos en widgets/escucha_datos.dart) para redibujarse.
+final ValueNotifier<int> datosCambiaron = ValueNotifier<int>(0);
+
+// Lo asigna main.dart: muestra una notificación cuando un producto baja del mínimo
+void Function(Producto)? alStockBajo;
+
+// ---- Guardar en la nube (una función por colección) ----
+void guardarUsuario(Usuario u) => almacen.guardar('usuarios', u.correo, u.aMapa());
+void guardarCobro(Usuario u) =>
+    almacen.guardar('cobros', u.correo, u.aMapaCobro());
+void guardarProducto(Producto p) =>
+    almacen.guardar('productos', p.id, p.aMapa());
+void guardarMovimiento(Movimiento m) =>
+    almacen.guardar('movimientos', m.id, m.aMapa());
+void guardarCatalogo(ItemCatalogo i) =>
+    almacen.guardar('catalogo', i.id, i.aMapa());
+void guardarVinculo(Vinculo v) => almacen.guardar('vinculos', v.id, v.aMapa());
+void guardarInvitacion(Invitacion i) =>
+    almacen.guardar('invitaciones', i.id, i.aMapa());
+void guardarPedido(Pedido p) => almacen.guardar('pedidos', p.id, p.aMapa());
+void guardarAbono(Abono a) => almacen.guardar('abonos', a.id, a.aMapa());
 
 // ============================================================
 //  USUARIOS Y SESIÓN
@@ -67,64 +94,81 @@ Usuario? buscarUsuario(String correo) {
   return null;
 }
 
-// Devuelve un mensaje de error, o null si todo salió bien
-String? iniciarSesion(String correo, String password) {
-  Usuario? u = buscarUsuario(correo);
-  if (u == null || u.password != password) {
-    return 'Correo o contraseña incorrectos.';
+// Deja listo todo para el usuario que entró: lo pone como usuario actual y
+// empieza a recibir sus datos de la nube.
+Future<void> _abrirSesion(Usuario u) async {
+  int i = usuarios.indexWhere((x) => x.correo == u.correo);
+  if (i < 0) {
+    usuarios.add(u);
+  } else if (!identical(usuarios[i], u)) {
+    usuarios[i] = u;
   }
-  if (!u.activo) return 'Tu cuenta está suspendida.';
   usuarioActual = u;
+  await almacen.abrirSesion(u);
+}
+
+// Devuelve un mensaje de error, o null si todo salió bien
+Future<String?> iniciarSesion(String correo, String password) async {
+  var (error, u) =
+      await autenticacion.entrar(correo.trim().toLowerCase(), password);
+  if (error != null || u == null) return error ?? 'No se pudo iniciar sesión.';
+  await _abrirSesion(u);
   return null;
 }
 
-String _nuevoCodigo() {
-  int n = usuarios.where((u) => u.rol == 'proveedor').length + 1;
-  String codigo = 'PROV${n.toString().padLeft(2, '0')}';
-  // si ya existe, se sigue subiendo el número
-  while (usuarios.any((u) => u.codigo == codigo)) {
-    n++;
-    codigo = 'PROV${n.toString().padLeft(2, '0')}';
-  }
-  return codigo;
+// Al abrir la app: si ya había una sesión iniciada, la recupera (true) para no
+// pedir el correo y la contraseña otra vez.
+Future<bool> restaurarSesion() async {
+  Usuario? u = await autenticacion.sesionGuardada();
+  if (u == null) return false;
+  await _abrirSesion(u);
+  return true;
 }
 
-String? registrarUsuario({
+Future<void> cerrarSesionActual() async {
+  Usuario? u = usuarioActual;
+  if (u != null) await almacen.cerrarSesion(u);
+  await autenticacion.salir();
+  usuarioActual = null;
+}
+
+Future<String?> registrarUsuario({
   required String rol,
   required String nombre,
   required String empresa,
   required String telefono,
   required String correo,
   required String password,
-}) {
+}) async {
   correo = correo.trim().toLowerCase();
-  if (buscarUsuario(correo) != null) {
-    return 'Ya existe una cuenta con ese correo.';
-  }
-  Usuario u = Usuario(
+  Usuario perfil = Usuario(
     nombre: nombre.trim(),
     empresa: empresa.trim(),
     correo: correo,
-    password: password,
+    password: '',
     rol: rol,
     telefono: telefono.trim(),
   );
-  if (rol == 'proveedor') u.codigo = _nuevoCodigo();
-  usuarios.add(u);
+  var (error, u) = await autenticacion.crearCuenta(perfil, password);
+  if (error != null || u == null) return error ?? 'No se pudo crear la cuenta.';
 
-  // Si algún proveedor ya había registrado este correo, se vinculan solos
+  // Si algún proveedor ya había registrado este correo, se vinculan solos.
+  // (Con Firebase esto lo hace almacen_firestore.dart cuando el correo está
+  // verificado; aquí aplica para la versión local.)
   if (rol == 'negocio') {
-    for (var inv in invitaciones.where((i) => i.correo == correo)) {
-      vinculos.add(Vinculo(
+    for (var inv in invitaciones.where((i) => i.correo == correo).toList()) {
+      Vinculo v = Vinculo(
           proveedor: inv.proveedor,
           negocio: correo,
           estado: 'activo',
-          notas: inv.notas));
+          notas: inv.notas);
+      vinculos.add(v);
+      guardarVinculo(v);
     }
     invitaciones.removeWhere((i) => i.correo == correo);
   }
 
-  usuarioActual = u;
+  await _abrirSesion(u);
   return null;
 }
 
@@ -161,6 +205,39 @@ List<String> categoriasDeInventario() {
   return lista;
 }
 
+// ¿Cuántos productos del inventario están en esa categoría?
+int cuantosEnCategoria(String categoria) {
+  return misProductos().where((p) => p.categoria == categoria).length;
+}
+
+// Busca OTRA categoría del inventario que se llame igual (sin importar
+// mayúsculas). Devuelve su nombre tal como está guardado, o null si no hay.
+String? categoriaExistente(String nombre, String excepto) {
+  for (var c in categoriasDeInventario()) {
+    if (c != excepto && c.toLowerCase() == nombre.trim().toLowerCase()) {
+      return c;
+    }
+  }
+  return null;
+}
+
+// Cambia el nombre de una categoría en TODOS los productos del negocio.
+// Sirve para corregir una categoría mal escrita sin editar producto por producto.
+// Si el nombre nuevo ya existe (aunque cambien mayúsculas), las categorías se
+// fusionan y se respeta cómo está escrita la que ya existía.
+String? renombrarCategoria(String actual, String nuevo) {
+  nuevo = nuevo.trim();
+  if (nuevo.isEmpty) return 'Escribe el nombre de la categoría.';
+  nuevo = categoriaExistente(nuevo, actual) ?? nuevo;
+  for (var p in misProductos()) {
+    if (p.categoria == actual) {
+      p.categoria = nuevo;
+      guardarProducto(p);
+    }
+  }
+  return null;
+}
+
 bool _nombreRepetido(String nombre, Producto? excepto) {
   for (var p in misProductos()) {
     if (p != excepto && p.nombre.toLowerCase() == nombre.toLowerCase()) {
@@ -184,7 +261,7 @@ String? agregarProducto({
   if (_nombreRepetido(nombre, null)) {
     return 'Ya existe un producto llamado "$nombre".';
   }
-  productos.add(Producto(
+  Producto p = Producto(
     id: nuevoId(),
     dueno: usuarioActual!.correo,
     nombre: nombre,
@@ -194,9 +271,11 @@ String? agregarProducto({
     stockMinimo: stockMinimo,
     descripcion: descripcion.trim(),
     proveedor: proveedor,
-  ));
+  );
+  productos.add(p);
+  guardarProducto(p);
   if (cantidad > 0) {
-    movimientos.add(Movimiento(
+    Movimiento m = Movimiento(
       dueno: usuarioActual!.correo,
       productoNombre: nombre,
       unidad: unidad.trim(),
@@ -205,7 +284,9 @@ String? agregarProducto({
       nota: 'Stock inicial',
       fecha: DateTime.now(),
       inicial: true,
-    ));
+    );
+    movimientos.add(m);
+    guardarMovimiento(m);
   }
   return null;
 }
@@ -230,11 +311,13 @@ String? actualizarProducto(
   p.stockMinimo = stockMinimo;
   p.descripcion = descripcion.trim();
   p.proveedor = proveedor;
+  guardarProducto(p);
   return null;
 }
 
 void eliminarProducto(Producto p) {
   productos.remove(p);
+  almacen.borrar('productos', p.id);
 }
 
 String? registrarMovimiento(
@@ -243,12 +326,13 @@ String? registrarMovimiento(
   if (!entrada && cantidad > p.cantidad) {
     return 'Solo hay ${fmtNum(p.cantidad)} ${p.unidad} disponibles.';
   }
+  bool estabaBien = !p.stockBajo;
   if (entrada) {
     p.cantidad += cantidad;
   } else {
     p.cantidad -= cantidad;
   }
-  movimientos.add(Movimiento(
+  Movimiento m = Movimiento(
     dueno: p.dueno,
     productoNombre: p.nombre,
     unidad: p.unidad,
@@ -256,7 +340,12 @@ String? registrarMovimiento(
     cantidad: cantidad,
     nota: nota.trim(),
     fecha: DateTime.now(),
-  ));
+  );
+  movimientos.add(m);
+  guardarProducto(p);
+  guardarMovimiento(m);
+  // si con esta salida el producto acaba de bajar del mínimo, se avisa
+  if (estabaBien && p.stockBajo && alStockBajo != null) alStockBajo!(p);
   return null;
 }
 
@@ -285,6 +374,7 @@ void recibirPedido(Pedido ped) {
     }
   }
   ped.inventarioActualizado = true;
+  guardarPedido(ped);
 }
 
 // ============================================================
@@ -318,10 +408,12 @@ String? solicitarProveedor(Usuario prov) {
     }
     return 'El proveedor no aceptó o desactivó tu relación.';
   }
-  vinculos.add(Vinculo(
+  Vinculo nuevo = Vinculo(
       proveedor: prov.correo,
       negocio: usuarioActual!.correo,
-      estado: 'pendiente'));
+      estado: 'pendiente');
+  vinculos.add(nuevo);
+  guardarVinculo(nuevo);
   return null;
 }
 
@@ -354,18 +446,46 @@ String? invitarNegocio({
   Usuario? negocio = buscarUsuario(correo);
   if (negocio != null && negocio.rol == 'negocio') {
     // ya tiene cuenta: queda vinculado de inmediato
-    vinculos.add(Vinculo(
-        proveedor: miCorreo, negocio: correo, estado: 'activo', notas: notas));
+    Vinculo v = Vinculo(
+        proveedor: miCorreo, negocio: correo, estado: 'activo', notas: notas);
+    vinculos.add(v);
+    guardarVinculo(v);
   } else {
-    invitaciones.add(Invitacion(
+    // Se guarda como invitación. Cuando ese correo tenga cuenta (y esté
+    // verificado), la app del negocio lo vincula solo.
+    Invitacion inv = Invitacion(
         proveedor: miCorreo,
         correo: correo,
         nombre: nombre.trim(),
         telefono: telefono.trim(),
         direccion: direccion.trim(),
-        notas: notas.trim()));
+        notas: notas.trim());
+    invitaciones.add(inv);
+    guardarInvitacion(inv);
   }
   return null;
+}
+
+// Cambios que antes se hacían directo en las pantallas; ahora también se guardan
+void cambiarEstadoVinculo(Vinculo v, String estado) {
+  v.estado = estado;
+  guardarVinculo(v);
+}
+
+void guardarNotasVinculo(Vinculo v, String notas) {
+  v.notas = notas.trim();
+  guardarVinculo(v);
+}
+
+// El negocio cancela una solicitud que todavía está pendiente
+void cancelarSolicitud(Vinculo v) {
+  vinculos.remove(v);
+  almacen.borrar('vinculos', v.id);
+}
+
+void quitarInvitacion(Invitacion i) {
+  invitaciones.remove(i);
+  almacen.borrar('invitaciones', i.id);
 }
 
 // ============================================================
@@ -395,6 +515,40 @@ List<ItemCatalogo> catalogoDe(String proveedor) {
   return lista;
 }
 
+// ---- Categorías del catálogo (mismo cambio rápido que en el inventario) ----
+
+List<String> categoriasDeCatalogo() {
+  List<String> lista = miCatalogo().map((i) => i.categoria).toSet().toList();
+  lista.sort();
+  return lista;
+}
+
+int cuantosEnCategoriaCatalogo(String categoria) {
+  return miCatalogo().where((i) => i.categoria == categoria).length;
+}
+
+String? categoriaCatalogoExistente(String nombre, String excepto) {
+  for (var c in categoriasDeCatalogo()) {
+    if (c != excepto && c.toLowerCase() == nombre.trim().toLowerCase()) {
+      return c;
+    }
+  }
+  return null;
+}
+
+String? renombrarCategoriaCatalogo(String actual, String nuevo) {
+  nuevo = nuevo.trim();
+  if (nuevo.isEmpty) return 'Escribe el nombre de la categoría.';
+  nuevo = categoriaCatalogoExistente(nuevo, actual) ?? nuevo;
+  for (var i in miCatalogo()) {
+    if (i.categoria == actual) {
+      i.categoria = nuevo;
+      guardarCatalogo(i);
+    }
+  }
+  return null;
+}
+
 String? guardarItemCatalogo(
   ItemCatalogo? item, {
   required String nombre,
@@ -412,7 +566,7 @@ String? guardarItemCatalogo(
     }
   }
   if (item == null) {
-    catalogo.add(ItemCatalogo(
+    ItemCatalogo nuevo = ItemCatalogo(
       id: nuevoId(),
       proveedor: usuarioActual!.correo,
       nombre: nombre,
@@ -421,7 +575,9 @@ String? guardarItemCatalogo(
       unidad: unidad.trim(),
       precio: precio,
       disponible: disponible,
-    ));
+    );
+    catalogo.add(nuevo);
+    guardarCatalogo(nuevo);
   } else {
     item.nombre = nombre;
     item.descripcion = descripcion.trim();
@@ -429,8 +585,19 @@ String? guardarItemCatalogo(
     item.unidad = unidad.trim();
     item.precio = precio;
     item.disponible = disponible;
+    guardarCatalogo(item);
   }
   return null;
+}
+
+void cambiarDisponible(ItemCatalogo item, bool disponible) {
+  item.disponible = disponible;
+  guardarCatalogo(item);
+}
+
+void eliminarItemCatalogo(ItemCatalogo item) {
+  catalogo.remove(item);
+  almacen.borrar('catalogo', item.id);
 }
 
 // ============================================================
@@ -448,15 +615,22 @@ List<Pedido> misPedidos() {
   return lista;
 }
 
-void crearPedido(Vinculo v, List<ItemPedido> items, String direccion,
-    String fechaDeseada, String notas) {
+// Devuelve un mensaje de error, o null si el pedido salió bien.
+// Necesita internet porque el número de pedido lo reparte la nube.
+Future<String?> crearPedido(Vinculo v, List<ItemPedido> items, String direccion,
+    String fechaDeseada, String notas) async {
   double total = 0;
   for (var i in items) {
     total += i.subtotal;
   }
-  _contadorPedido++;
-  pedidos.add(Pedido(
-    numero: _contadorPedido,
+  int numero;
+  try {
+    numero = await almacen.siguienteNumeroPedido();
+  } catch (e) {
+    return 'No se pudo enviar el pedido. Revisa tu conexión a internet.';
+  }
+  Pedido ped = Pedido(
+    numero: numero,
     proveedor: v.proveedor,
     negocio: v.negocio,
     items: items,
@@ -465,7 +639,16 @@ void crearPedido(Vinculo v, List<ItemPedido> items, String direccion,
     fechaDeseada: fechaDeseada.trim(),
     notas: notas.trim(),
     fecha: DateTime.now(),
-  ));
+  );
+  pedidos.add(ped);
+  guardarPedido(ped);
+  return null;
+}
+
+// El proveedor avanza el pedido, o el negocio lo cancela
+void cambiarEstadoPedido(Pedido p, String estado) {
+  p.estado = estado;
+  guardarPedido(p);
 }
 
 // Pedidos entre el usuario actual y otro usuario (proveedor o negocio)
@@ -513,12 +696,19 @@ double saldoTotal() {
 
 String? registrarAbono(String negocio, double monto, String nota) {
   if (monto <= 0) return 'El monto debe ser mayor que cero.';
-  abonos.add(Abono(
+  Abono a = Abono(
     proveedor: usuarioActual!.correo,
     negocio: negocio,
     monto: monto,
     nota: nota.trim(),
     fecha: DateTime.now(),
-  ));
+  );
+  abonos.add(a);
+  guardarAbono(a);
   return null;
+}
+
+void eliminarAbono(Abono a) {
+  abonos.remove(a);
+  almacen.borrar('abonos', a.id);
 }

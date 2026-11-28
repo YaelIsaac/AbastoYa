@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../datos.dart';
 import '../navegacion.dart';
 import '../theme.dart';
+import '../widgets/categoria_dialog.dart';
 import 'detail_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Lista de productos del inventario del negocio
 class InventoryScreen extends StatefulWidget {
@@ -13,9 +15,25 @@ class InventoryScreen extends StatefulWidget {
   State<InventoryScreen> createState() => _InventoryScreenState();
 }
 
-class _InventoryScreenState extends State<InventoryScreen> {
+class _InventoryScreenState extends State<InventoryScreen> with EscuchaDatos<InventoryScreen> {
   String categoriaFiltro = 'Todos';
   String busqueda = '';
+
+  // Mantener pulsado un chip de categoría: corregir su nombre en todos los productos
+  Future<void> _renombrar(String cat) async {
+    String? nombreFinal = await renombrarCategoriaDialog(
+      context,
+      actual: cat,
+      cuantos: cuantosEnCategoria(cat),
+      existente: (nuevo) => categoriaExistente(nuevo, cat),
+      guardar: (nuevo) => renombrarCategoria(cat, nuevo),
+    );
+    if (nombreFinal == null) return;
+    // si estaba filtrando por esa categoría, se queda en la categoría nueva
+    setState(() {
+      if (categoriaFiltro == cat) categoriaFiltro = nombreFinal;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,16 +78,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
               children: categorias.map((cat) {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8.0),
-                  child: ChoiceChip(
-                    label: Text(cat),
-                    selected: categoriaFiltro == cat,
-                    selectedColor: kRojo,
-                    labelStyle: TextStyle(
-                        color: categoriaFiltro == cat
-                            ? Colors.white
-                            : Colors.black),
-                    checkmarkColor: Colors.white,
-                    onSelected: (_) => setState(() => categoriaFiltro = cat),
+                  child: GestureDetector(
+                    onLongPress: cat == 'Todos' ? null : () => _renombrar(cat),
+                    child: ChoiceChip(
+                      label: Text(cat),
+                      selected: categoriaFiltro == cat,
+                      selectedColor: kRojo,
+                      labelStyle: TextStyle(
+                          color: categoriaFiltro == cat
+                              ? Colors.white
+                              : Colors.black),
+                      checkmarkColor: Colors.white,
+                      onSelected: (_) => setState(() => categoriaFiltro = cat),
+                    ),
                   ),
                 );
               }).toList(),

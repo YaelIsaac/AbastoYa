@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../theme.dart';
+import '../widgets/escucha_datos.dart';
 
 // El negocio agrega un proveedor: con su código o buscándolo en la lista
 class AgregarProveedorScreen extends StatefulWidget {
@@ -11,7 +12,7 @@ class AgregarProveedorScreen extends StatefulWidget {
   State<AgregarProveedorScreen> createState() => _AgregarProveedorScreenState();
 }
 
-class _AgregarProveedorScreenState extends State<AgregarProveedorScreen> {
+class _AgregarProveedorScreenState extends State<AgregarProveedorScreen> with EscuchaDatos<AgregarProveedorScreen> {
   final _codigo = TextEditingController();
   String busqueda = '';
 

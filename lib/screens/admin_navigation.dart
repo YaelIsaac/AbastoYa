@@ -4,6 +4,7 @@ import '../navegacion.dart';
 import '../theme.dart';
 import 'admin_cuentas_screen.dart';
 import 'admin_resumen_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Navegación (barra de abajo) del ADMINISTRADOR
 class AdminNavigation extends StatefulWidget {
@@ -13,7 +14,7 @@ class AdminNavigation extends StatefulWidget {
   State<AdminNavigation> createState() => _AdminNavigationState();
 }
 
-class _AdminNavigationState extends State<AdminNavigation> {
+class _AdminNavigationState extends State<AdminNavigation> with EscuchaDatos<AdminNavigation> {
   @override
   void initState() {
     super.initState();

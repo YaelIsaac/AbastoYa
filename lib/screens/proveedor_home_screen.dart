@@ -5,6 +5,7 @@ import '../datos.dart';
 import '../navegacion.dart';
 import '../theme.dart';
 import '../widgets/pedido_widgets.dart';
+import '../widgets/escucha_datos.dart';
 
 // Inicio del PROVEEDOR: resumen y pedidos por atender
 class ProveedorHomeScreen extends StatefulWidget {
@@ -14,7 +15,7 @@ class ProveedorHomeScreen extends StatefulWidget {
   State<ProveedorHomeScreen> createState() => _ProveedorHomeScreenState();
 }
 
-class _ProveedorHomeScreenState extends State<ProveedorHomeScreen> {
+class _ProveedorHomeScreenState extends State<ProveedorHomeScreen> with EscuchaDatos<ProveedorHomeScreen> {
   @override
   Widget build(BuildContext context) {
     Usuario yo = usuarioActual!;

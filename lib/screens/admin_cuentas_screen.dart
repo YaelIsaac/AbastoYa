@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../theme.dart';
+import '../widgets/escucha_datos.dart';
 
 // El administrador ve todas las cuentas y las administra
 class AdminCuentasScreen extends StatefulWidget {
@@ -11,7 +12,7 @@ class AdminCuentasScreen extends StatefulWidget {
   State<AdminCuentasScreen> createState() => _AdminCuentasScreenState();
 }
 
-class _AdminCuentasScreenState extends State<AdminCuentasScreen> {
+class _AdminCuentasScreenState extends State<AdminCuentasScreen> with EscuchaDatos<AdminCuentasScreen> {
   String busqueda = '';
   String filtro = 'todos';
 
@@ -93,6 +94,7 @@ class _AdminCuentasScreenState extends State<AdminCuentasScreen> {
                   u.verificado ? Colors.grey : Colors.blue,
                   () {
                     setState(() => u.verificado = !u.verificado);
+                    guardarUsuario(u);
                     Navigator.pop(ctx);
                   },
                 ),
@@ -106,6 +108,7 @@ class _AdminCuentasScreenState extends State<AdminCuentasScreen> {
                   u.activo ? Colors.red : Colors.green,
                   () {
                     setState(() => u.activo = !u.activo);
+                    guardarUsuario(u);
                     Navigator.pop(ctx);
                   },
                 ),
@@ -116,11 +119,13 @@ class _AdminCuentasScreenState extends State<AdminCuentasScreen> {
                   _boton('Quitar administrador (pasa a negocio)',
                       Icons.arrow_downward, Colors.orange, () {
                     setState(() => u.rol = 'negocio');
+                    guardarUsuario(u);
                     Navigator.pop(ctx);
                   })
                 else
                   _boton('Ascender a administrador', Icons.arrow_upward, kRojo, () {
                     setState(() => u.rol = 'admin');
+                    guardarUsuario(u);
                     Navigator.pop(ctx);
                   }),
               ],

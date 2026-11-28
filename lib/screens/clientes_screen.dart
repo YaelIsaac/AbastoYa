@@ -4,6 +4,7 @@ import '../datos.dart';
 import '../theme.dart';
 import 'cliente_detail_screen.dart';
 import 'registrar_negocio_screen.dart';
+import '../widgets/escucha_datos.dart';
 
 // Clientes (negocios) del proveedor
 class ClientesScreen extends StatefulWidget {
@@ -13,7 +14,7 @@ class ClientesScreen extends StatefulWidget {
   State<ClientesScreen> createState() => _ClientesScreenState();
 }
 
-class _ClientesScreenState extends State<ClientesScreen> {
+class _ClientesScreenState extends State<ClientesScreen> with EscuchaDatos<ClientesScreen> {
   Future<void> _registrar() async {
     await Navigator.push(context,
         MaterialPageRoute(builder: (_) => const RegistrarNegocioScreen()));
@@ -77,7 +78,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                               children: [
                                 TextButton(
                                     onPressed: () =>
-                                        setState(() => v.estado = 'rechazado'),
+                                        setState(() => cambiarEstadoVinculo(v, 'rechazado')),
                                     child: const Text('Rechazar',
                                         style: TextStyle(color: Colors.red))),
                                 ElevatedButton(
@@ -85,7 +86,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                                         backgroundColor: Colors.green,
                                         foregroundColor: Colors.white),
                                     onPressed: () =>
-                                        setState(() => v.estado = 'activo'),
+                                        setState(() => cambiarEstadoVinculo(v, 'activo')),
                                     child: const Text('Aprobar')),
                               ],
                             ),
@@ -154,7 +155,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                             tooltip: 'Quitar',
                             icon: const Icon(Icons.delete_outline),
                             onPressed: () {
-                              invitaciones.remove(i);
+                              quitarInvitacion(i);
                               setState(() {});
                             },
                           ),

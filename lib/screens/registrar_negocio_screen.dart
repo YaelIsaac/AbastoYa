@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../datos.dart';
 import '../theme.dart';
+import '../widgets/escucha_datos.dart';
 
 // El proveedor registra a un negocio con su correo
 class RegistrarNegocioScreen extends StatefulWidget {
@@ -11,7 +12,7 @@ class RegistrarNegocioScreen extends StatefulWidget {
   State<RegistrarNegocioScreen> createState() => _RegistrarNegocioScreenState();
 }
 
-class _RegistrarNegocioScreenState extends State<RegistrarNegocioScreen> {
+class _RegistrarNegocioScreenState extends State<RegistrarNegocioScreen> with EscuchaDatos<RegistrarNegocioScreen> {
   final _form = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _nombre = TextEditingController();

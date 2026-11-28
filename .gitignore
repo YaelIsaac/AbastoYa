@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase: llaves privadas (NUNCA subirlas a GitHub)
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+server/node_modules/

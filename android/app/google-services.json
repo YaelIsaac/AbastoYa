@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1037856169888",
+    "project_id": "abastoya-a7e6c",
+    "storage_bucket": "abastoya-a7e6c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037856169888:android:6583dba6ec4beaa2d2cec5",
+        "android_client_info": {
+          "package_name": "com.example.inventario"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDoSW_Fis53Vwu0NXM5tRDF5NC4YBLRK1s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
