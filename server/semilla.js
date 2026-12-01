@@ -5,6 +5,9 @@
 //  Crea en Firebase las 3 cuentas de ejemplo que antes estaban escritas en el
 //  código (contraseña 123456) para poder probar la app:
 //     admin@abasto.com   proveedor@abasto.com   negocio@abasto.com
+//  La contraseña inicial sale de la variable SEMILLA_PASSWORD (si no existe usa
+//  una de prueba). DESPUÉS de crearlas cambia las contraseñas con
+//  node cambiar_password.js correo@ejemplo.com
 //  Se corre UNA vez:   node semilla.js
 //  Con datos de ejemplo (relación activa y 3 productos de catálogo):
 //                      node semilla.js --ejemplo
@@ -24,7 +27,7 @@ if (!fs.existsSync(ruta)) {
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(fs.readFileSync(ruta, 'utf8'))) });
 const db = admin.firestore();
 
-const PASSWORD = '123456';
+const PASSWORD = process.env.SEMILLA_PASSWORD || '123456';
 
 const CUENTAS = [
   {

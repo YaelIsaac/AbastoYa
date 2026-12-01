@@ -31,6 +31,9 @@ Future<void> cerrarSesion(BuildContext context) async {
   );
 }
 
+// true cuando la app está compilada en modo release (el APK que se distribuye)
+const bool _esRelease = bool.fromEnvironment('dart.vm.product');
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -273,7 +276,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: const TextStyle(fontSize: 16)),
                       ),
                     ),
-                    if (!_crearCuenta) ...[
+                    // Los usuarios de ejemplo solo se muestran mientras desarrollas
+                    // (flutter run); el APK que se comparte NO los muestra.
+                    if (!_crearCuenta && !_esRelease) ...[
                       const SizedBox(height: 20),
                       const Card(
                         child: Padding(
